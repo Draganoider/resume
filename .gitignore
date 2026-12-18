@@ -1,0 +1,7 @@
+site/
+rendercv_output/
+.venv/
+
+# Private notes, never publish
+vitu-resume-facts.md
+work-claude-brief.md

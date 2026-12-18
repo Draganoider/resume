@@ -1,0 +1,61 @@
+name: Build resume
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install RenderCV
+        run: pip install "rendercv[full]==2.8"
+
+      - name: Render resume
+        run: rendercv render resume.yaml
+
+      - name: Assemble website
+        run: |
+          imgs=""
+          for f in $(ls site/resume_*.png | sort -V); do
+            imgs+="<img src=\"$(basename "$f")\" alt=\"Resume page\">"
+          done
+          sed -e "s|<!-- PAGES -->|$imgs|" \
+              -e "s|<!-- UPDATED -->|$(date -u +'%d %B %Y')|" \
+              web/index.html > site/index.html
+          rm -f site/resume.typ
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resume
+          path: site/resume.pdf
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
